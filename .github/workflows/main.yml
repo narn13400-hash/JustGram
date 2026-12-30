@@ -16,7 +16,8 @@ jobs:
           java-version: 21
       - run: |
           mkdir -p www
-          echo '<meta name="viewport" content="width=device-width"><h1>JustGram</h1>' > www/index.html
+          cp Index.html www/index.html
+          grep -q firebase www/index.html
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap init JustGram com.justgram.app --web-dir www
