@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JustGram</title>
+<style>
+body{margin:0;font-family:sans-serif;padding:40px 12px 80px}
+input,button{font-size:16px;padding:12px;margin:4px 0;box-sizing:border-box}
+input,.w{width:100%}
+.m{padding:8px 12px;margin:4px 0;border-radius:12px;background:#eee;width:fit-content;max-width:80%;overflow-wrap:anywhere}
+.me{margin-left:auto;background:#cdeaff}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px;background:#fff}
+</style>
+<h2 id="title">JustGram</h2>
+<div id="auth">
+<input id="name" placeholder="Anun (grancvelu hamar)">
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password (6+)">
+<button class="w" id="login">Mutq</button>
+<button class="w" id="reg">Grancvel</button>
+</div>
+<div id="users" hidden></div>
+<div id="chat" hidden>
+<button id="back">← Het</button>
+<div id="msgs"></div>
+<div id="bar"><input id="text" maxlength="2000" placeholder="Grir..."><button id="send">➤</button></div>
+</div>
+<script type="module">
+const v="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+const {initializeApp}=await import(v+"app.js");
+const A=await import(v+"auth.js");
+const F=await import(v+"firestore.js");
+const app=initializeApp({
+apiKey:"AIzaSyCm3Oe7UgkLb4Pl4PUYQRfnXBFh5gA-170",
+authDomain:"justgram-842c8.firebaseapp.com",
+projectId:"justgram-842c8",
+appId:"1:714218972992:web:2c20de694bedd0eafbbca5"
+});
+const auth=A.getAuth(app), db=F.getFirestore(app);
+const $=id=>document.getElementById(id);
+let stopUsers, stopChat, chatId;
+const show=x=>["auth","users","chat"].forEach(i=>$(i).hidden=i!==x);
+const fail=e=>alert(e.message);
+
+$("login").onclick=()=>A.signInWithEmailAndPassword(auth,$("email").value,$("pass").value).catch(fail);
+$("reg").onclick=async()=>{
+ const name=$("name").value.trim();
+ if(!name) return alert("Gri anund");
+ try{
+  const c=await A.createUserWithEmailAndPassword(auth,$("email").value,$("pass").value);
+  await F.setDoc(F.doc(db,"users",c.user.uid),{name});
+ }catch(e){fail(e)}
+};
+
+A.onAuthStateChanged(auth,u=>{
+ stopUsers?.(); stopChat?.();
+ if(!u) return show("auth");
+ show("users");
+ stopUsers=F.onSnapshot(F.collection(db,"users"),s=>{
+  $("users").replaceChildren();
+  s.forEach(d=>{
+   if(d.id===u.uid) return;
+   const b=document.createElement("button");
+   b.className="w"; b.textContent=d.data().name;
+   b.onclick=()=>open(d.id,d.data().name);
+   $("users").append(b);
+  });
+  const out=document.createElement("button");
+  out.textContent="Durs gal"; out.onclick=()=>A.signOut(auth);
+  $("users").append(out);
+ },fail);
+});
+
+function open(other,name){
+ chatId=[auth.currentUser.uid,other].sort().join("_");
+ show("chat"); $("title").textContent=name; $("msgs").replaceChildren();
+ const q=F.query(F.collection(db,"chats",chatId,"messages"),F.orderBy("time"));
+ stopChat=F.onSnapshot(q,s=>{
+  $("msgs").replaceChildren(...s.docs.map(d=>{
+   const el=document.createElement("div");
+   el.className="m"+(d.data().from===auth.currentUser.uid?" me":"");
+   el.textContent=d.data().text; return el;
+  }));
+  scrollTo(0,document.body.scrollHeight);
+ },fail);
+}
+$("back").onclick=()=>{stopChat?.(); $("title").textContent="JustGram"; show("users")};
+$("send").onclick=()=>{
+ const text=$("text").value.trim(); if(!text) return;
+ $("text").value="";
+ F.addDoc(F.collection(db,"chats",chatId,"messages"),{text,from:auth.currentUser.uid,time:F.serverTimestamp()}).catch(fail);
+};
+  </script>
